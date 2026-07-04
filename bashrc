@@ -58,6 +58,32 @@ export LESS_TERMCAP_ZN
 export LESS_TERMCAP_ZV
 export LESS_TERMCAP_ZO
 export LESS_TERMCAP_ZW
+LESS_TERMCAP_mb=$(tput bold; tput setaf 1)
+LESS_TERMCAP_md=$(tput bold; tput setaf 1)
+LESS_TERMCAP_me=$(tput sgr0)
+LESS_TERMCAP_se=$(tput sgr0)
+LESS_TERMCAP_so=$(tput bold; tput setaf 3; tput setab 4)
+LESS_TERMCAP_ue=$(tput sgr0)
+LESS_TERMCAP_us=$(tput smul; tput bold; tput setaf 2)
+LESS_TERMCAP_mr=$(tput rev)
+LESS_TERMCAP_mh=$(tput dim)
+LESS_TERMCAP_ZN=$(tput ssubm)
+LESS_TERMCAP_ZV=$(tput rsubm)
+LESS_TERMCAP_ZO=$(tput ssupm)
+LESS_TERMCAP_ZW=$(tput rsupm)
+export LESS_TERMCAP_mb
+export LESS_TERMCAP_md
+export LESS_TERMCAP_me
+export LESS_TERMCAP_se
+export LESS_TERMCAP_so
+export LESS_TERMCAP_ue
+export LESS_TERMCAP_us
+export LESS_TERMCAP_mr
+export LESS_TERMCAP_mh
+export LESS_TERMCAP_ZN
+export LESS_TERMCAP_ZV
+export LESS_TERMCAP_ZO
+export LESS_TERMCAP_ZW
 
 # PATH
 path_add ~/bin before
@@ -126,6 +152,8 @@ gmb() { # git main branch
 gbd() { # git branch diff
 	local mb
 	mb=$(gmb) || return 1
+	local mb
+	mb=$(gmb) || return 1
 	git diff "$mb..HEAD"
 }
 
@@ -133,11 +161,15 @@ gbd() { # git branch diff
 gcm() { # git checkout $main
 	local mb
 	mb=$(gmb) || return 1
+	local mb
+	mb=$(gmb) || return 1
 	git checkout "$mb" && git pull
 }
 
 # merge the main branch into our branch
 gmm() { # git merge $main
+	local mb
+	mb=$(gmb) || return 1
 	local mb
 	mb=$(gmb) || return 1
 	git merge "$mb"
@@ -150,8 +182,16 @@ gmm() { # git merge $main
 prompt-set-theme() {
 	local theme=${1:-0}
 	local j=0
-	for ((i = theme; i <= 255; i += 30)); do
-		PROMPT_COLORS[j]=$'\e[38;5;'${i}m
+	for i in {22..231}; do
+		((i % 30 == h)) || continue
+
+		color=${COLOR256[i]}
+		# cache the tput colors
+		if [[ -z $color ]]; then
+			COLOR256[i]=$(tput setaf "$i")
+			color=${COLOR256[i]}
+		fi
+		PROMPT_COLORS[j]=$color
 		((j++))
 	done
 }
@@ -188,8 +228,9 @@ prompt-init() {
 	# Construct the prompt:
 	# [(exit code)] <user> - <hostname> <uname> <cwd> [git branch] <$|#>
 
-	# exit code of last process
-	PS1='$(c=$?;((c!=0))&&echo "\['"$red"'\]($c) \['"$reset"'\]")'
+# exit code of last process
+# shellcheck disable=SC2154
+PS1='$(ret=$?;(($ret!=0)) && echo "\[${COLOR256[0]}\]($ret) \[${COLOR256[256]}\]")'
 
 	# username (red for root)
 	PS1+='\[${PROMPT_COLORS[0]}\]\['"$bold"'\]'
@@ -277,6 +318,14 @@ colordiff() {
 	green=$(tput setaf 2 2>/dev/null)
 	cyan=$(tput setaf 6 2>/dev/null)
 	reset=$(tput sgr0 2>/dev/null)
+	local red
+	local green
+	local cyan
+	local reset
+	red=$(tput setaf 1 2>/dev/null)
+	green=$(tput setaf 2 2>/dev/null)
+	cyan=$(tput setaf 6 2>/dev/null)
+	reset=$(tput sgr0 2>/dev/null)
 
 	diff -u "$@" | awk \
 		-v "red=$red" -v "green=$green" \
@@ -324,10 +373,12 @@ dump-palette() {
 	local code s r g b
 	for code in 4\;{0..15} 10 11 12 17 19; do
 		# query the terminal for palette info
+		# shellcheck disable=SC1003
 		printf '\e]%s;?\e\\' "$code" >&$fd
 
 		# read the response into a string (removing escape chars)
-		read -rs -d '\' -u "$fd" s
+		# shellcheck disable=SC1003
+		read -rs -d '\\' -u "$fd" s
 		s=${s//$'\e'}
 
 		if ! [[ $s =~ $re ]]; then
@@ -361,9 +412,12 @@ gho() {
 	local remote=${2:-origin}
 
 	# get the git root dir, branch, and remote URL
-	local gr=$(git rev-parse --show-toplevel)
-	local branch=$(git rev-parse --abbrev-ref HEAD)
-	local url=$(git config --get "remote.$remote.url")
+	local gr
+	local branch
+	local url
+	gr=$(git rev-parse --show-toplevel)
+	branch=$(git rev-parse --abbrev-ref HEAD)
+	url=$(git config --get "remote.$remote.url")
 
 	[[ -n $gr && -n $branch && -n $remote ]] || return 1
 
@@ -373,7 +427,7 @@ gho() {
 
 	# extract the username and repo name
 	local a
-	IFS=:/ read -r -a a <<< "$url"
+	IFS=:/ read -ra a <<< "$url"
 	local len=${#a[@]}
 	local user=${a[len-2]}
 	local repo=${a[len-1]%.git}
@@ -458,11 +512,14 @@ untiny() {
 }
 
 # Load external files
-. ~/.bash_aliases 2>/dev/null
-. ~/.bashrc.local 2>/dev/null
+# shellcheck source=/dev/null
+. ~/.bash_aliases    2>/dev/null || true
+# shellcheck source=/dev/null
+. ~/.bashrc.local    2>/dev/null || true
 
 # load completion
-. ~/.bash_completion
+# shellcheck source=/usr/share/bash-completion/bash_completion disable=SC1091
+. /etc/bash/bash_completion 2>/dev/null || . ~/.bash_completion 2>/dev/null
 
 path_clean
 
