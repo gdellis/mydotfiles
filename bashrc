@@ -10,6 +10,7 @@
 [[ -n $PS1 ]] || return
 
 # Load bics, plugins found in bics-plugins
+# shellcheck source=/dev/null
 . ~/.bics/bics || echo '> failed to load bics' >&2
 
 # use vardump instead of parr
@@ -31,19 +32,32 @@ export TZ='America/New_York'
 export VISUAL='vim'
 
 # Support colors in less
-export LESS_TERMCAP_mb=$'\e[1;31m'
-export LESS_TERMCAP_md=$'\e[1;31m'
-export LESS_TERMCAP_me=$'\e[0m'
-export LESS_TERMCAP_se=$'\e[0m'
-export LESS_TERMCAP_so=$'\e[1;33;44m'
-export LESS_TERMCAP_ue=$'\e[0m'
-export LESS_TERMCAP_us=$'\e[4;1;32m'
-export LESS_TERMCAP_mr=$'\e[7m'
-export LESS_TERMCAP_mh=$'\e[2m'
-export LESS_TERMCAP_ZN=$'\e[74m'
-export LESS_TERMCAP_ZV=$'\e[75m'
-export LESS_TERMCAP_ZO=$'\e[73m'
-export LESS_TERMCAP_ZW=$'\e[75m'
+LESS_TERMCAP_mb=$(tput bold; tput setaf 1)
+LESS_TERMCAP_md=$(tput bold; tput setaf 1)
+LESS_TERMCAP_me=$(tput sgr0)
+LESS_TERMCAP_se=$(tput sgr0)
+LESS_TERMCAP_so=$(tput bold; tput setaf 3; tput setab 4)
+LESS_TERMCAP_ue=$(tput sgr0)
+LESS_TERMCAP_us=$(tput smul; tput bold; tput setaf 2)
+LESS_TERMCAP_mr=$(tput rev)
+LESS_TERMCAP_mh=$(tput dim)
+LESS_TERMCAP_ZN=$(tput ssubm)
+LESS_TERMCAP_ZV=$(tput rsubm)
+LESS_TERMCAP_ZO=$(tput ssupm)
+LESS_TERMCAP_ZW=$(tput rsupm)
+export LESS_TERMCAP_mb
+export LESS_TERMCAP_md
+export LESS_TERMCAP_me
+export LESS_TERMCAP_se
+export LESS_TERMCAP_so
+export LESS_TERMCAP_ue
+export LESS_TERMCAP_us
+export LESS_TERMCAP_mr
+export LESS_TERMCAP_mh
+export LESS_TERMCAP_ZN
+export LESS_TERMCAP_ZV
+export LESS_TERMCAP_ZO
+export LESS_TERMCAP_ZW
 
 # PATH
 path_add ~/bin before
@@ -255,10 +269,14 @@ cdn() {
 
 # print a colorized diff
 colordiff() {
-	local red=$'\e[31m'
-	local green=$'\e[32m'
-	local cyan=$'\e[36m'
-	local reset=$'\e[0m'
+	local red
+	local green
+	local cyan
+	local reset
+	red=$(tput setaf 1 2>/dev/null)
+	green=$(tput setaf 2 2>/dev/null)
+	cyan=$(tput setaf 6 2>/dev/null)
+	reset=$(tput sgr0 2>/dev/null)
 
 	diff -u "$@" | awk \
 		-v "red=$red" -v "green=$green" \
