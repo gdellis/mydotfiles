@@ -28,7 +28,7 @@ export GREP_COLOR='1;36'
 export LSCOLORS='ExGxbEaECxxEhEhBaDaCaD'
 export MANPAGER='less'
 export PAGER='less'
-export TZ='America/New_York'
+export TZ='America/Denver'
 export VISUAL='vim'
 
 # Support colors in less
