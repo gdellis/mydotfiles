@@ -10,8 +10,6 @@
 
 trap EXIT true
 
-SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)   
-
 # makes "defaults" command print to screen
 defaults() {
 	echo defaults "$@"
