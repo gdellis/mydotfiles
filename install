@@ -86,4 +86,9 @@ else
 	printf "may need to run:\n\tvim +'PlugInstall --sync' +qa\n"
 fi
 
+# Setup Glenn's bash files
+if [[ ! -d ~/.config/bash ]]; then
+	symlink "$PWD/gdellis/bash_files" ~/.config/bash
+fi
+
 true
