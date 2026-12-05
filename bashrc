@@ -64,13 +64,11 @@ export LESS_TERMCAP_ZW
 path_add ~/bin before
 
 # Shell Options
+shopt -s autocd
 shopt -s cdspell
 shopt -s checkwinsize
+shopt -s dirspell
 shopt -s extglob
-
-# Bash Version >= 4
-shopt -s autocd   2>/dev/null || true
-shopt -s dirspell 2>/dev/null || true
 
 # Aliases
 alias ..='echo "cd .."; cd ..'
@@ -129,6 +127,8 @@ gmb() { # git main branch
 gbd() { # git branch diff
 	local mb
 	mb=$(gmb) || return 1
+	local mb
+	mb=$(gmb) || return 1
 	git diff "$mb..HEAD"
 }
 
@@ -136,11 +136,15 @@ gbd() { # git branch diff
 gcm() { # git checkout $main
 	local mb
 	mb=$(gmb) || return 1
+	local mb
+	mb=$(gmb) || return 1
 	git checkout "$mb" && git pull
 }
 
 # merge the main branch into our branch
 gmm() { # git merge $main
+	local mb
+	mb=$(gmb) || return 1
 	local mb
 	mb=$(gmb) || return 1
 	git merge "$mb"
@@ -153,8 +157,16 @@ gmm() { # git merge $main
 prompt-set-theme() {
 	local theme=${1:-0}
 	local j=0
-	for ((i = theme; i <= 255; i += 30)); do
-		PROMPT_COLORS[j]=$'\e[38;5;'${i}m
+	for i in {22..231}; do
+		((i % 30 == h)) || continue
+
+		color=${COLOR256[i]}
+		# cache the tput colors
+		if [[ -z $color ]]; then
+			COLOR256[i]=$(tput setaf "$i")
+			color=${COLOR256[i]}
+		fi
+		PROMPT_COLORS[j]=$color
 		((j++))
 	done
 }
@@ -181,8 +193,6 @@ prompt-init() {
 		# prompt character
 		PS1+='\[${PROMPT_COLORS[2]}\]\$\['"$reset"'\] '
 
-		PROMPT_DIRTRIM=1
-
 		return
 	fi
 
@@ -195,11 +205,13 @@ prompt-init() {
 	# Construct the prompt:
 	# [(exit code)] <user> - <hostname> <uname> <cwd> [git branch] <$|#>
 
-	# exit code of last process
-	PS1='$(c=$?;((c!=0))&&echo "\['"$red"'\]($c) \['"$reset"'\]")'
+# exit code of last process
+# shellcheck disable=SC2154
+PS1='$(ret=$?;(($ret!=0)) && echo "\[${COLOR256[0]}\]($ret) \[${COLOR256[256]}\]")'
 
 	# username (red for root)
-	PS1+='\[${PROMPT_COLORS[0]}\]\['"$bold"'\]$(((UID==0))&&echo "\['"$red"'\]")\u\['"$reset"'\] - '
+	PS1+='\[${PROMPT_COLORS[0]}\]\['"$bold"'\]'
+	PS1+='$(((UID==0))&&echo "\['"$red"'\]")\u\['"$reset"'\] - '
 
 	# zonename (global zone warning)
 	if [[ $zonename == 'global' ]]; then
@@ -220,7 +232,9 @@ prompt-init() {
 	# THIS IS UNFORTUNATE LOL. i hate how long this line is, but i
 	# purposefully try to keep this as tight as possible because even just
 	# spacing it all out has a noticeable effect on speed.
-	PS1+='$(b=$(git rev-parse --abbrev-ref HEAD 2>/dev/null);[[ -n $b ]]&&echo -n "\[${PROMPT_COLORS[2]}\](\[${PROMPT_COLORS[3]}\]git:$b\[${PROMPT_COLORS[2]}\]) ")'
+	PS1+='$(b=$(git rev-parse --abbrev-ref HEAD 2>/dev/null);[[ -n $b ]]'
+	PS1+='&&echo -n "\[${PROMPT_COLORS[2]}\](\[${PROMPT_COLORS[3]}\]'
+	PS1+='git:$b\[${PROMPT_COLORS[2]}\]) ")'
 
 	# prompt character
 	PS1+='\[${PROMPT_COLORS[0]}\]\$\['"$reset"'\] '
@@ -230,8 +244,8 @@ prompt-init() {
 }
 
 prompt-update() {
-        local user=$USER
-        local host=${HOSTNAME%%.*}
+	local user=$USER
+	local host=${HOSTNAME%%.*}
 
 	# get the PWD from the prompt as that handles escaping dangerous chars
 	# for us
@@ -239,9 +253,9 @@ prompt-update() {
 	local pwd=${s@P}
 
 	# update title bar
-        local ssh=
-        [[ -n $SSH_CLIENT ]] && ssh='[ssh] '
-        printf '\e]0;%s%s@%s:%s\a' "$ssh" "$user" "$host" "$pwd"
+	local ssh=
+	[[ -n $SSH_CLIENT ]] && ssh='[ssh] '
+	printf '\e]0;%s%s@%s:%s\a' "$ssh" "$user" "$host" "$pwd"
 }
 
 PROMPT_COLORS=()
@@ -452,21 +466,47 @@ truecolor-rainbow() {
 
 # Follow redirects to untiny a tiny url
 untiny() {
-	local location=$1
+	local url=$1
 
-	while [[ -n $location ]]; do
-		echo "-> $location"
-		read -r _ location < \
-		    <(curl -sI "$location" | grep -i '^location: ' | tr -d '[:cntrl:]')
+	while [[ -n $url ]]; do
+		echo "-> $url"
+		url=$(curl -sSI -o /dev/null -w '%header{location}' "$url") \
+		    || return 1
 	done
-	true
+
+	return 0
 }
 
 # Load external files
-. ~/.bashrc.local 2>/dev/null
+# shellcheck source=/dev/null
+. ~/.bashrc.local 2>/dev/null || true
 
 # load completion
-. ~/.bash_completion
+# shellcheck source=/usr/share/bash-completion/bash_completion disable=SC1091
+. /etc/bash/bash_completion 2>/dev/null || . ~/.bash_completion 2>/dev/null
+
+ # ============================================================================
+ # SOURCE EXTERNAL FILES (Glenn's Changes)
+ # ============================================================================
+
+ # Source utility files
+ # shellcheck disable=SC1090
+ source_file() { test -f "$1" && . "$1"; }
+
+ source_file "${HOME}/.cargo/env"
+ source_file "${HOME}/.config/bash/.bash_functions"
+ source_file "${HOME}/.config/bash/.bash_aliases"
+
+ # Load environment-specific configurations
+ source_env_dir "${HOME}/.config/bash/env.d"
+
+# Source rust-mcp-stack env if it exists
+# shellcheck disable=SC1091
+source_file "${HOME}/.rust-mcp-stack/bin/env"
+
+# ============================================================================
+# End of file
+# ============================================================================
 
  # ============================================================================
  # SOURCE EXTERNAL FILES (Glenn's Changes)
